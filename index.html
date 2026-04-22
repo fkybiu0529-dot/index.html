@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>食材ロス削減アプリ</title>
+
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #f2f4f7;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    /* フォーム */
+    .form-container {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .form-container input {
+      padding: 12px;
+      font-size: 14px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      flex: 1;
+    }
+
+    .form-container button {
+      padding: 12px 16px;
+      background: #4caf50;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .form-container button:hover {
+      background: #43a047;
+      transform: translateY(-2px);
+    }
+
+    /* カード一覧 */
+    .list-container {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    /* カードデザイン */
+    .item {
+      background: white;
+      padding: 18px;
+      border-radius: 10px;
+      border-left: 6px solid #ccc;
+      position: relative;
+
+      /* カードの影 */
+      box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+
+      /* ホバーで浮く */
+      transition: 0.25s ease;
+    }
+
+    .item:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+    }
+
+    .item p {
+      margin: 6px 0;
+      color: #333;
+    }
+
+    /* バッジ */
+    .badge {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      color: white;
+      display: inline-block;
+      margin-top: 8px;
+    }
+
+    .red { background: #e53935; }
+    .yellow { background: #fbc02d; color: #333; }
+    .green { background: #43a047; }
+
+    /* 左ライン色 */
+    .danger { border-left-color: #e53935; }
+    .warning { border-left-color: #fbc02d; }
+    .safe { border-left-color: #43a047; }
+
+    /* 削除ボタン */
+    .delete-btn {
+      position: absolute;
+      right: 12px;
+      top: 12px;
+      background: #e53935;
+      color: white;
+      border: none;
+      padding: 6px 10px;
+      cursor: pointer;
+      border-radius: 6px;
+      font-size: 12px;
+      transition: 0.2s;
+    }
+
+    .delete-btn:hover {
+      background: #c62828;
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>食材ロス削減アプリ</h1>
+
+  <!-- 食材追加フォーム -->
+  <div class="form-container">
+    <input id="name" type="text" placeholder="食材名">
+    <input id="qty" type="text" placeholder="数量">
+    <input id="date" type="date">
+    <button id="addBtn">追加</button>
+  </div>
+
+  <!-- 食材一覧 -->
+  <div class="list-container" id="list"></div>
+
+  <script>
+    const nameInput = document.getElementById("name");
+    const qtyInput = document.getElementById("qty");
+    const dateInput = document.getElementById("date");
+    const addBtn = document.getElementById("addBtn");
+    const list = document.getElementById("list");
+
+    let items = [];
+
+    // ページ読み込み時に保存データを読み込む
+    window.onload = () => {
+      const saved = localStorage.getItem("foods");
+      if (saved) {
+        items = JSON.parse(saved);
+        items.forEach(item => renderItem(item));
+      }
+    };
+
+    // 食材追加
+    addBtn.addEventListener("click", () => {
+      const name = nameInput.value;
+      const qty = qtyInput.value;
+      const expire = dateInput.value;
+
+      if (!name || !qty || !expire) {
+        alert("すべて入力してください");
+        return;
+      }
+
+      const newItem = {
+        id: Date.now(),
+        name,
+        qty,
+        expire
+      };
+
+      items.push(newItem);
+      saveData();
+      renderItem(newItem);
+
+      nameInput.value = "";
+      qtyInput.value = "";
+      dateInput.value = "";
+    });
+
+    // カードを画面に表示
+    function renderItem(item) {
+      const today = new Date();
+      const exp = new Date(item.expire);
+      const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+
+      let status = "";
+      let badgeColor = "";
+
+      if (diffDays <= 3) {
+        status = "danger";
+        badgeColor = "red";
+      } else if (diffDays <= 7) {
+        status = "warning";
+        badgeColor = "yellow";
+      } else {
+        status = "safe";
+        badgeColor = "green";
+      }
+
+      const div = document.createElement("div");
+      div.className = `item ${status}`;
+      div.dataset.id = item.id;
+
+      div.innerHTML = `
+        <p>${item.name}（${item.qty}）</p>
+        <p>賞味期限：${item.expire}</p>
+        <span class="badge ${badgeColor}">残り ${diffDays}日</span>
+        <button class="delete-btn">削除</button>
+      `;
+
+      // 削除ボタン
+      div.querySelector(".delete-btn").addEventListener("click", () => {
+        div.remove();
+        items = items.filter(i => i.id !== item.id);
+        saveData();
+      });
+
+      list.appendChild(div);
+    }
+
+    // ローカルストレージに保存
+    function saveData() {
+      localStorage.setItem("foods", JSON.stringify(items));
+    }
+  </script>
+
+</body>
+</html>
